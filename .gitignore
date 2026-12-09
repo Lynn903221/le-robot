@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# 語音模型（太大，各自下載）
+models/*
+!models/README.md
+
+# 錄影、資料集、模型權重
+outputs/
+data/
+*.mp4
+*.safetensors
+
+# 個人設定與密鑰
+.env
+*.local.yaml
+
+# 編輯器 / 系統
+.vscode/
+.idea/
+.DS_Store
