@@ -1,20 +1,25 @@
-# SO-101 收納盒取物助手
+# SO-101 雙手臂自動跟拍與打光
 
-用語音或打字說出想要的物品，SO-101 手臂從固定位置的收納盒取出、遞給你，再回到原位。
+兩支 SO-101 手臂各用一顆追蹤鏡頭找到人的正臉，持續轉動讓臉保持在畫面中：
+相機手臂（從臂）夾手機負責運鏡，燈光手臂（主臂）夾 LED 燈負責打光。
+用語音或打字控制：「開始跟拍」「暫停」「回家」，加上「燈光」或「相機」只控制其中一支。
 
-架構文件（模組、狀態機、分工）：https://claude.ai/artifact/EvCoYBzfMFSx2KxM79m9j2
+架構文件（硬體、狀態機、分工）：https://claude.ai/artifact/Ej84iNdygJkNr8AYvHHGdc
 
-## 快速開始（不接手臂，mock 模式）
+## 快速開始（什麼硬體都不用）
 
 ```bash
-git clone <這個 repo>
-cd so101-fetch-assistant
+git clone https://github.com/Lynn903221/le-robot.git
+cd le-robot
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-pytest                                  # 跑測試
-python src/main.py --mock --no-voice    # 打字測試：輸入「剪刀」「停」「回家」，q 離開
+pytest                                          # 跑測試（含閉迴路模擬）
+python src/main.py --mock --sim --no-voice      # 假手臂 + 虛擬的臉，看追蹤過程
+python src/main.py --mock --no-voice --only camera   # 假手臂 + 筆電鏡頭，看它對你的臉怎麼反應
 ```
+
+輸入「開始跟拍」「燈光暫停」「回家」試試看，輸入 q 離開。
 
 ## 接上真手臂
 
@@ -22,19 +27,30 @@ python src/main.py --mock --no-voice    # 打字測試：輸入「剪刀」「�
    ```bash
    git clone https://github.com/huggingface/lerobot.git
    cd lerobot && pip install -e ".[feetech]"
+   pip install "opencv-python<5"     # LeRobot 可能會把 OpenCV 升到 5，要降回 4
    ```
-2. 接線：控制板接電源（電壓要符合馬達版本）＋ USB-C 接電腦。
-3. 找埠號、校正：
+2. 接線：每支手臂的控制板各接電源與 USB。主臂一律用 5V；從臂依馬達版本（7.4V 版用 5V、12V 版用 12V）。燈另外供電。
+3. 找埠號，兩支手臂**都用 follower 類型**校正（主臂也是）：
    ```bash
    lerobot-find-port
-   lerobot-calibrate --robot.type=so101_follower --robot.port=<埠號> --robot.id=my_arm
+   lerobot-calibrate --robot.type=so101_follower --robot.port=<相機手臂埠號> --robot.id=camera_arm
+   lerobot-calibrate --robot.type=so101_follower --robot.port=<燈光手臂埠號> --robot.id=light_arm
    ```
-4. 修改 `config.yaml` 的 `robot.port`、`robot.id`。
-5. 錄姿勢（產生 `poses.yaml`）：`python tools/record_pose.py`
-6. 執行：`python src/main.py --real`
+4. 找追蹤鏡頭編號：`python tools/camera_check.py`，再用 `--index N` 預覽確認是哪一顆。
+5. 把埠號與鏡頭編號填進 `config.yaml` 的 `arms`。
+6. 錄 home 姿勢（產生 `poses.yaml`，要 commit）：
+   ```bash
+   python tools/record_pose.py --arm camera
+   python tools/record_pose.py --arm light
+   ```
+7. 先單獨測一支：`python src/main.py --real --only camera --no-voice --verbose`
+   - 臉往右、手臂卻往左轉 → `pan_sign` 改成 -1；上下相反 → `tilt_sign` 改成 -1
+   - 會來回抖 → 調低 `kp_deg`、加大 `deadzone` 或 `smoothing`；跟不上 → 反過來調
+8. 兩支一起：`python src/main.py --real`
 
-> ⚠️ `home` 姿勢請錄成手臂收合、靠在桌面上的姿勢。程式結束斷線時馬達會失去扭力，手臂若在半空中會掉下來。
-> ⚠️ 第一次上真機時，把 `motion.max_step_deg` 調小（例如 1.0），手放在電源旁。
+> ⚠️ 程式結束時手臂會先回 home 再斷線，斷線後馬達失去扭力，所以 home 要錄成不會倒下的穩定姿勢。
+> ⚠️ 手機約 200 g，請夾在靠近手腕的位置、手臂不要伸直，運作幾分鐘就摸一下馬達溫度。
+> ⚠️ 主臂當從臂使用是我們的推測做法，尚未實測；第一週請優先驗證。
 
 ## 語音
 
@@ -46,22 +62,24 @@ pip install vosk sounddevice
 ## 資料夾
 
 ```
-config.yaml            物品表、硬體與動作參數
-poses.yaml             真手臂的姿勢（record_pose.py 產生，要 commit）
-poses.example.yaml     mock 用的假姿勢
-src/main.py            進入點
-src/core/              types / parser / controller / config   ← A 負責
-src/inputs/            文字與語音輸入                         ← A 負責
-src/robot/             介面、真假手臂、技能（狀態機）         ← B 負責
-tools/record_pose.py   錄姿勢工具                             ← B 負責
-tests/                 單元測試（全部用 mock，不需硬體）
+config.yaml              兩支手臂的埠號、鏡頭、追蹤參數
+poses.yaml               真手臂的 home 姿勢（record_pose.py 產生）
+poses.example.yaml       mock 用的假姿勢
+src/main.py              進入點
+src/core/                types / parser / controller / config     ← A 負責
+src/inputs/              文字與語音輸入                           ← A 負責
+src/vision/              鏡頭、人臉偵測、模擬場景                 ← A 負責
+src/tracking/            追蹤數學（controller_math）與狀態機      ← B 負責
+src/robot/               介面、真手臂、假手臂                     ← B 負責
+tools/                   record_pose.py、camera_check.py          ← B / A
+tests/                   單元測試與閉迴路模擬（不需硬體）
 ```
 
-兩人的交界：`Skills.fetch(slot_id) -> Result`，以及 `src/core/types.py` 的資料結構。
+兩人的交界：`src/core/types.py` 的 `Face`。A 保證給出準確穩定的臉位置，B 保證手臂跟得上又不抖。
 
 ## 協作規則
 
-- `main` 隨時可以在真手臂上跑；每個功能開一個分支，發 PR 由對方看過再合併。
+- `main` 隨時可以跑；每個功能開一個分支，發 PR 由對方看過再合併。
 - PR 前先跑 `pytest`。
 - 調參數改 `config.yaml`，不要把數值寫死在程式裡。
 - LeRobot 版本：（裝好後填上 `pip show lerobot` 的版本號）

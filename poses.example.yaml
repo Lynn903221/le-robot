@@ -1,15 +1,9 @@
-# 範例姿勢：只給 mock 模式測流程用，數值是假的，不可以用在真手臂上！
-# 真手臂請執行 `python tools/record_pose.py` 錄出 poses.yaml。
-# 每個姿勢只記錄 5 個手臂關節；夾爪由程式另外控制。
-# 每一格需要兩個姿勢：slot_N_above（格子正上方）和 slot_N_grab（往下夾取的位置）。
+# 範例姿勢：只給 mock 模式用，數值是假的，不可以用在真手臂上！
+# 真手臂請執行 `python tools/record_pose.py --arm camera`（以及 --arm light）錄出 poses.yaml。
+# 每支手臂只需要一個 home 姿勢：追蹤開始前的位置，也是臉不見太久時回去的位置。
+# 程式結束時手臂會回到 home 再斷線（斷線後馬達失去扭力），所以 home 要是穩定、不會倒下的姿勢。
 
-home:         { shoulder_pan.pos: 0.0,   shoulder_lift.pos: -90.0, elbow_flex.pos: 90.0, wrist_flex.pos: 0.0,  wrist_roll.pos: 0.0 }
-handover:     { shoulder_pan.pos: 45.0,  shoulder_lift.pos: -30.0, elbow_flex.pos: 30.0, wrist_flex.pos: 0.0,  wrist_roll.pos: 0.0 }
-slot_1_above: { shoulder_pan.pos: -30.0, shoulder_lift.pos: -40.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_1_grab:  { shoulder_pan.pos: -30.0, shoulder_lift.pos: -20.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_2_above: { shoulder_pan.pos: -15.0, shoulder_lift.pos: -40.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_2_grab:  { shoulder_pan.pos: -15.0, shoulder_lift.pos: -20.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_3_above: { shoulder_pan.pos: 0.0,   shoulder_lift.pos: -40.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_3_grab:  { shoulder_pan.pos: 0.0,   shoulder_lift.pos: -20.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_4_above: { shoulder_pan.pos: 15.0,  shoulder_lift.pos: -40.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
-slot_4_grab:  { shoulder_pan.pos: 15.0,  shoulder_lift.pos: -20.0, elbow_flex.pos: 50.0, wrist_flex.pos: 60.0, wrist_roll.pos: 0.0 }
+camera:
+  home: { shoulder_pan.pos: 0.0, shoulder_lift.pos: -60.0, elbow_flex.pos: 60.0, wrist_flex.pos: 0.0, wrist_roll.pos: 0.0 }
+light:
+  home: { shoulder_pan.pos: 0.0, shoulder_lift.pos: -60.0, elbow_flex.pos: 60.0, wrist_flex.pos: 0.0, wrist_roll.pos: 0.0 }

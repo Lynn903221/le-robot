@@ -1,44 +1,42 @@
 import pytest
 
-from core.config import load_config
 from core.parser import CommandParser
 
 
 @pytest.fixture
 def parser():
-    return CommandParser(load_config()["slots"])
+    return CommandParser(["camera", "light"])
 
 
-@pytest.mark.parametrize("text, slot", [
-    ("剪刀", 2),
-    ("幫我拿一下剪刀", 2),
-    ("幫 我 拿 剪刀", 2),          # Vosk 輸出常帶空格
-    ("我要透明膠帶", 3),
-    ("給我原子筆", 1),
-    ("pen please", 1),
-    ("便條紙", 4),
+@pytest.mark.parametrize("text, kind, arms", [
+    ("開始跟拍", "start", ["camera", "light"]),
+    ("開 始 跟拍", "start", ["camera", "light"]),     # Vosk 輸出常帶空格
+    ("跟著我", "start", ["camera", "light"]),
+    ("開始打光", "start", ["light"]),
+    ("相機開始", "start", ["camera"]),
+    ("暫停", "pause", ["camera", "light"]),
+    ("燈光停", "pause", ["light"]),
+    ("手機停止", "pause", ["camera"]),
+    ("回家", "home", ["camera", "light"]),
+    ("燈歸位", "home", ["light"]),
+    ("STOP", "pause", ["camera", "light"]),
 ])
-def test_fetch(parser, text, slot):
+def test_parse(parser, text, kind, arms):
     intent = parser.parse(text)
-    assert intent.kind == "fetch"
-    assert intent.slot_id == slot
+    assert intent.kind == kind
+    assert sorted(intent.arms) == sorted(arms)
 
 
-def test_two_items_takes_first(parser):
-    intent = parser.parse("膠帶跟剪刀")
-    assert intent.slot_id == 3
-    assert intent.note
+def test_pause_has_priority(parser):
+    assert parser.parse("開始然後停").kind == "pause"
 
 
-@pytest.mark.parametrize("text", ["停", "停止", "STOP", "快停下來剪刀"])
-def test_stop_has_priority(parser, text):
-    assert parser.parse(text).kind == "stop"
-
-
-def test_home(parser):
-    assert parser.parse("回家").kind == "home"
-
-
-@pytest.mark.parametrize("text", ["", "   ", "今天天氣如何", "蘋果"])
+@pytest.mark.parametrize("text", ["", "   ", "今天天氣如何"])
 def test_unknown(parser, text):
     assert parser.parse(text).kind == "unknown"
+
+
+def test_disabled_arm():
+    p = CommandParser(["camera"])
+    assert p.parse("燈光開始").kind == "unknown"
+    assert p.parse("開始").arms == ["camera"]

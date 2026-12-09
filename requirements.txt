@@ -1,10 +1,15 @@
-# 基本（mock 模式、文字輸入、測試）
+# 基本（mock / 模擬模式、文字輸入、測試）
 pyyaml>=6.0
 pytest>=8.0
+numpy
+
+# 人臉偵測：必須是 OpenCV 4.x（OpenCV 5 不再附 Haar 人臉模型檔）
+opencv-python>=4.8,<5
 
 # 語音輸入（中文離線辨識）
 vosk>=0.3.45
 sounddevice>=0.4
 
 # 真手臂：請照 README 從原始碼安裝 LeRobot（pip install -e ".[feetech]"）
+# 注意：LeRobot 可能會把 OpenCV 升到 5.x，裝完後再執行一次 pip install "opencv-python<5"
 # 裝好後執行 `pip show lerobot` 把版本號寫在 README，兩人保持一致。

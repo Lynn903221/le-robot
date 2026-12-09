@@ -1,39 +1,46 @@
-# SO-101 收納盒取物助手：設定檔
-# 所有可調參數都放這裡，程式碼裡不寫死任何角度。
-# 姿勢角度另外存在 poses.yaml（由 tools/record_pose.py 產生）。
+# SO-101 雙手臂自動跟拍與打光：設定檔
+# 兩支手臂的差異全部寫在 arms 區塊；起始姿勢存在 poses.yaml（由 tools/record_pose.py 產生）。
 
-robot:
-  use_real: false          # true = 真手臂；false = 假手臂（mock，不用接硬體）
-  port: /dev/ttyACM0       # lerobot-find-port 找到的埠號；macOS 類似 /dev/tty.usbmodemXXXX，Windows 類似 COM3
-  id: my_arm               # 必須和 lerobot-calibrate 時的 --robot.id 相同
+arms:
+  camera:                    # 相機手臂（從臂，夾手機）
+    enabled: true
+    use_real: false          # true = 真手臂；false = 假手臂（mock）
+    port: /dev/ttyACM0       # lerobot-find-port 找到的埠號；Windows 類似 COM3
+    id: camera_arm           # 必須和 lerobot-calibrate 的 --robot.id 相同
+    camera_index: 0          # 追蹤鏡頭編號，用 tools/camera_check.py 確認
+    aim: [0.5, 0.4]          # 臉要維持在畫面的哪個位置（x, y，0–1）；略偏上構圖比較好看
+    pan_sign: 1              # 臉往右、手臂卻往左轉時，改成 -1
+    tilt_sign: 1             # 臉往下、手腕卻往上抬時，改成 -1
+  light:                     # 燈光手臂（主臂，夾 LED 燈）
+    enabled: true
+    use_real: false
+    port: /dev/ttyACM1
+    id: light_arm            # 主臂也用 --robot.type=so101_follower 校正
+    camera_index: 1
+    aim: [0.5, 0.5]
+    pan_sign: 1
+    tilt_sign: 1
 
-poses_file: poses.yaml     # 真手臂模式必須有這個檔；mock 模式找不到時改用 poses.example.yaml
+poses_file: poses.yaml       # 真手臂模式必須有；mock 模式找不到時改用 poses.example.yaml
 
-motion:
-  max_step_deg: 3.0        # 每個控制週期，每個關節最多移動幾度（限速，避免猛衝）
-  period_s: 0.02           # 控制週期（秒）
-  settle_s: 0.3            # 到達每個姿勢後停留多久（秒）
+tracking:
+  pan_joint: shoulder_pan.pos   # 左右轉
+  tilt_joint: wrist_flex.pos    # 上下轉
+  rate_hz: 15                # 每秒處理幾幀
+  deadzone: 0.06             # 臉的偏移小於畫面的 6% 就不動（畫面才穩）
+  kp_deg: 20.0               # 增益：偏移一整個畫面時要轉幾度。太大會抖，太小跟不上
+  smoothing: 0.5             # 0 = 不平滑；越接近 1 越平滑（但反應變慢）
+  max_step_deg: 2.0          # 每幀最多轉幾度
+  lost_hold_s: 3.0           # 臉不見後原地等幾秒，才開始慢慢歸位
+  return_step_deg: 1.0       # 歸位時每幀最多轉幾度
+  pan_limits: [-90, 90]      # 安全範圍（度）
+  tilt_limits: [-60, 90]
 
-gripper:
-  open: 60                 # 夾爪張開的數值（0–100）
-  closed: 5                # 夾爪完全閉合的數值
-  empty_margin: 3          # 夾緊後讀值 <= closed + empty_margin，視為「夾空」
-
-handover:
-  mode: timeout            # timeout：送到遞交點後等 wait_s 秒就鬆開
-                           # pull：偵測到有人拉動才鬆開，超過 pull_timeout_s 沒人拿就放回原格
-  wait_s: 3.0
-  pull_threshold_deg: 5.0
-  pull_timeout_s: 15.0
+camera:
+  width: 640
+  height: 480
 
 voice:
   enabled: true
   model_path: models/vosk-model-small-cn-0.22   # 從 https://alphacephei.com/vosk/models 下載後解壓到這裡
   sample_rate: 16000
-
-# 收納盒格子：編號 → 物品名稱與同義詞（句子裡出現任一同義詞就會拿這一格）
-slots:
-  1: { name: 筆,     aliases: [筆, 原子筆, pen] }
-  2: { name: 剪刀,   aliases: [剪刀, scissors] }
-  3: { name: 膠帶,   aliases: [膠帶, 透明膠帶, tape] }
-  4: { name: 便利貼, aliases: [便利貼, 便條紙, memo] }
